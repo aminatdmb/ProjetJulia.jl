@@ -1,12 +1,3 @@
-using Random
-using DataFrames
-using CSV
-using Statistics  
-
-
-df = CSV.read(normpath(joinpath(@__DIR__, "..", "data", "coimbra_clean.csv")), DataFrame)
-folds_df = CSV.read(normpath(joinpath(@__DIR__, "..", "data", "folds.csv")), DataFrame)
-
 abstract type ModeleArbre end
 
 # --------------------------------------------------------------------------
@@ -65,7 +56,7 @@ function arbre_decision(x::AbstractMatrix{<:Real}, y::AbstractVector;
     any(isnan, x) && throw(ArgumentError("Les variables explicatives contiennent des valeurs manquantes."))
     x = Matrix{Float64}(x)
 
-    if y isa AbstractVector{<:Real}
+    if y isa AbstractVector{<:Real} && !(y isa AbstractVector{Bool})
         type = :regression
         niveaux = Any[]
         yi = Float64.(y)
@@ -154,15 +145,15 @@ end
 function meilleure_coupure(x, y, variables, ctx::Contexte)
     n = length(y)
     parent = impurete(y, ctx.type, ctx.K)
-    ng = Float64.(1:n-1)            # effectif à gauche pour chaque seuil possible
-    nd = n .- ng                    # effectif à droite
+    ng = Float64.(1:n-1)
+    nd = n .- ng
     meilleure = nothing
 
     for j in variables
         ordre = sortperm(x[:, j])
         xs = x[ordre, j]
         ys = y[ordre]
-        xs[1] == xs[n] && continue    # variable constante dans ce nœud
+        xs[1] == xs[n] && continue
 
         if ctx.type == :classification
             cum = zeros(Float64, n, ctx.K)
@@ -241,50 +232,3 @@ function Base.show(io::IO, m::ArbreDecision)
     print(io, "   Feuilles     : ", compter_feuilles(m.racine),
           " | profondeur : ", profondeur_arbre(m.racine))
 end
-
-
-# ==========================================================================
-# EXÉCUTION DE LA VALIDATION CROISÉE (Ajouté pour faire tourner le tout)
-# ==========================================================================
-
-df = CSV.read(normpath(joinpath(@__DIR__, "..", "data", "coimbra_clean.csv")), DataFrame)
-folds_df = CSV.read(normpath(joinpath(@__DIR__, "..", "data", "folds.csv")), DataFrame)
-
-describe(df)
-size(df)
-names(df)
-
-X = Matrix(df[:, 1:9])
-y = Vector(df[:, :Classification])
-folds = folds_df.fold 
-
-pred_accuracy = Float64[]
-all_y_test = []
-all_y_pred = []
-
-for k in 1:5 
-    lignes_train = findall(folds .!= k)
-    lignes_test  = findall(folds .== k)
-
-    X_train, y_train = X[lignes_train, :], y[lignes_train]
-    X_test, y_test   = X[lignes_test, :], y[lignes_test]
-
-    # Utilisation de ton arbre fait maison (profondeur max = 3)
-    arbre = arbre_decision(X_train, y_train, profondeur_max = 3)  
-
-    println("RÈGLES DE DÉCISION DE LA RACINE DU PLI $k :")
-    display(arbre)
-    println()
-
-    y_pred = predict(arbre, X_test)
-
-    acc_k = mean(y_pred .== y_test)
-    push!(pred_accuracy, acc_k)
-    println("Le taux d'exactitude du pli $k est de ", round(acc_k * 100, digits=2), " %")
-
-    append!(all_y_test, y_test)
-    append!(all_y_pred, y_pred)
-end
-
-println("\nLe taux d'exactitude moyen est de ", round(mean(pred_accuracy) * 100, digits=2), " % 
-(± ", round(std(pred_accuracy) * 100, digits=2), " %)")
