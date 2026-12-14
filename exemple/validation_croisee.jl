@@ -24,11 +24,11 @@ for k in 1:5
     X_test, y_test   = X[idx_test, :], y[idx_test]
 
     arbre = arbre_decision(X_train, y_train; profondeur_max=3)
-    pred_a = predict(arbre, X_test)
+    pred_a = ProjetJulia.predict(arbre, X_test)
     push!(acc_arbre, mean(pred_a .== y_test))
 
     foret = foret_aleatoire(X_train, y_train; n_arbres=100, profondeur_max=10, seed=100 + k)
-    pred_f = predict(foret, X_test)
+    pred_f = ProjetJulia.predict(foret, X_test)
     push!(acc_foret, mean(pred_f .== y_test))
 end
 
