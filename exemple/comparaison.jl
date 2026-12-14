@@ -42,7 +42,7 @@ for k in 1:5
     pred_ar = string.(apply_tree(arbre_r, X_test))
     push!(acc_arbre_ref, mean(pred_ar .== y_test))
 
-    # --- Forêt aléatoire : ProjetJulia vs DecisionTree.jl ---
+    # Forêt aléatoire : ProjetJulia vs DecisionTree
     foret_m = foret_aleatoire(X_train, y_train; n_arbres=100, profondeur_max=10, mtry=3, seed=100 + k)
     pred_fm = ProjetJulia.predict(foret_m, X_test)
     push!(acc_foret_maison, mean(pred_fm .== y_test))
@@ -68,9 +68,9 @@ resume(v) = string(round(mean(v)*100, digits=2), "% ± ", round(std(v)*100, digi
 tableau = DataFrame(
     Modele = [
         "Arbre (ProjetJulia)",
-        "Arbre (DecisionTree.jl)",
+        "Arbre (DecisionTree)",
         "Forêt (ProjetJulia)",
-        "Forêt (DecisionTree.jl)"
+        "Forêt (DecisionTree)"
     ],
     Accuracy_CV = [
         resume(acc_arbre_maison),
@@ -86,5 +86,5 @@ println(tableau)
 println("\nMatrice de confusion - Forêt (ProjetJulia) :")
 display(DecisionTree.confusion_matrix(all_y_test, all_pred_foret_maison))
 
-println("\nMatrice de confusion - Forêt (DecisionTree.jl) :")
+println("\nMatrice de confusion - Forêt (DecisionTree) :")
 display(DecisionTree.confusion_matrix(all_y_test, all_pred_foret_ref))
