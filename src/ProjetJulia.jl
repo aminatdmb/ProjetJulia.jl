@@ -10,7 +10,5 @@ export compter_feuilles, profondeur_arbre
 
 include("arbre_decision.jl")
 include("random_forest.jl")
-
-
 end
 
