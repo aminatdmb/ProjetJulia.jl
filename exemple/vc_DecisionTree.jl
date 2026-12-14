@@ -31,7 +31,7 @@ for k in 1:5
     X_train, y_train = X[lignes_train, :], y[lignes_train]
     X_test, y_test   = X[lignes_test, :], y[lignes_test]
 
-    # 1. Arbre de décision (DecisionTree.jl)
+    # 1. Arbre de décision (DecisionTree)
     arbre = build_tree(y_train, X_train, 0, 3)
     y_pred_a = apply_tree(arbre, X_test)
     acc_a = mean(y_pred_a .== y_test)
@@ -39,7 +39,7 @@ for k in 1:5
     append!(all_y_test_arbre, y_test)
     append!(all_y_pred_arbre, y_pred_a)
 
-    # 2. Forêt aléatoire (DecisionTree.jl)
+    # 2. Forêt aléatoire (DecisionTree)
     # build_forest(labels, features, n_subfeatures, n_trees, partial_sampling, max_depth; rng=...)
     rng = MersenneTwister(100 + k)
     foret = build_forest(y_train, X_train, 3, 100, 0.7, 10; rng=rng)
