@@ -95,7 +95,3 @@ Pour que les résultats soient comparables, les deux dépôts utilisent les mêm
 ## Équipe
 
 Manal Amhal, Aminata Doumbia et Mohamed Taha Kaddis.
-
-## Licence
-
-Voir `LICENSE`.
