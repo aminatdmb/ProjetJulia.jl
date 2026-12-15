@@ -1,5 +1,7 @@
 using Pkg
-Pkg.activate(normpath(joinpath(@__DIR__, "..")))
+Pkg.activate(@__DIR__)
+Pkg.develop(path = normpath(joinpath(@__DIR__, "..")))
+Pkg.instantiate()
 
 using ProjetJulia
 using CSV

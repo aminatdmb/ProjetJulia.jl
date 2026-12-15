@@ -1,5 +1,5 @@
 ---
-title: "Arbres de décision et forêts aléatoires implémentés en Julia "
+title: "Arbres de décision et forêts aléatoires implémentés en Julia"
 subtitle: "Cancer du sein : jeu de données Breast Cancer Coimbra"
 author: AMHAL Manal, DOUMBIA Aminata
 date: 15/12/2026
@@ -19,200 +19,111 @@ execute:
 jupyter: julia-1.13
 ---
 
-
 ## 1. Introduction
 
+- **Objectif du projet :**
 
-* **Objectif du projet :**
+Le package `ProjetJulia` implémente les algorithmes CART (*Classification and Regression Trees*) et Random Forest directement dans le module, sans utiliser les packages Julia déjà existants (`DecisionTree` et `RandomForest`) pour y parvenir.
 
+- **Jeu de données (*Coimbra Breast Cancer*) :**
 
-Le package  `ProjetJulia` implémente des algorithmes CART (Classification and Regression Trees) et Random Forest dans le module sans utiliser les packages Julia déjà existants (DecisionTree et RandomForest) pour y parvenir.
+Le fichier `coimbra_clean.csv` rassemble **9 variables explicatives** numériques (`X[:, 1:9]`) et la **cible binaire** `Classification` (`"sain"` / `"cancer"`) :
 
-
-
-* **Jeu de données (*Coimbra Breast Cancer*) :**
-
-Le fichier `coimbra_clean.csv` rassemble **9 variables explicatives** numériques (`X[:, 1:9]`) et la **cible binaire** `Classification` (`1` = *healthy control*, `2` = *patient*) :
-
-
-* **Variables explicatives :** `Age`, `BMI`, `Glucose`, `Insulin`, `HOMA`, `Leptin`, `Adiponectin`, `Resistin` et `MCP1`.
-* **Validation croisée appariée :** les **5 plis** sont fixés dans `folds.csv` (`fold` de 1 à 5), ce qui permet de comparer `ProjetJulia` et `DecisionTree` sur exactement les mêmes plis d'apprentissage et de test.
-
+- **Variables explicatives :** `Age`, `BMI`, `Glucose`, `Insulin`, `HOMA`, `Leptin`, `Adiponectin`, `Resistin` et `MCP1`.
+- **Validation croisée appariée :** les **5 plis** sont fixés dans `folds.csv` (`fold` de 1 à 5), ce qui permet de comparer `ProjetJulia` et `DecisionTree` sur exactement les mêmes plis d'apprentissage et de test.
 
 ## 2. Architecture et choix algorithmiques de `ProjetJulia`
 
-
 Deux tâches sont traitées sur les 116 patientes du jeu Coimbra :
 
-
 | Tâche | Données | Cible | Variables explicatives |
-
-
+|---|---|---|---|
 | Classification | `coimbra` | `Classification` (sain / cancer) | 9 marqueurs sanguins |
-
-
 | Régression | `coimbra_reg` | `logLeptin` (log du taux de leptine) | 7 marqueurs (sans HOMA ni leptine) |
 
-
-## Les fonctions et le dispatch multiple
-
+### Les fonctions et le dispatch multiple
 
 Julia utilise le **dispatch multiple** : une même fonction peut avoir plusieurs méthodes selon le type des arguments passés.
 
-
-| Fonction            |                         Méthodes / Cas                       | Son rôle |
-
-
-| `arbre_decision()`  | `(x::AbstractMatrix, y)` ou `(df::DataFrame, cible::Symbol)` | Construit un arbre CART à partir d'une matrice ou d'un `DataFrame` |
-
-
+| Fonction | Méthodes / Cas | Son rôle |
+|---|---|---|
+| `arbre_decision()` | `(x::AbstractMatrix, y)` ou `(df::DataFrame, cible::Symbol)` | Construit un arbre CART à partir d'une matrice ou d'un `DataFrame` |
 | `foret_aleatoire()` | `(x::AbstractMatrix, y)` ou `(df::DataFrame, cible::Symbol)` | Construit une forêt d'arbres et calcule l'erreur OOB |
-
-
-| `predict()`         | `ArbreDecision` ou `ForetAleatoire`                          | Prédit la classe (vote majoritaire en forêt) ou la valeur moyenne |
-
-
-| `predict_proba()`   | `ArbreDecision` ou `ForetAleatoire`                          | Donne les probabilités par classe (en classification) |
-
-
-| `compter_feuilles()`, `profondeur_arbre()` | `Noeud`                               | Résume la taille de l'arbre |
-
+| `predict()` | `ArbreDecision` ou `ForetAleatoire` | Prédit la classe (vote majoritaire en forêt) ou la valeur moyenne |
+| `predict_proba()` | `ArbreDecision` ou `ForetAleatoire` | Donne les probabilités par classe (en classification) |
+| `compter_feuilles()`, `profondeur_arbre()` | `Noeud` | Résume la taille de l'arbre |
 
 ```{julia}
+using Pkg
+Pkg.activate(normpath(joinpath(@__DIR__, "..")))
+using ProjetJulia, CSV, DataFrames
+
+df = CSV.read(normpath(joinpath(@__DIR__, "..", "data", "coimbra_clean.csv")), DataFrame)
+X = Matrix{Float64}(df[:, 1:9])
+y = string.(df[:, :Classification])
+
 foret = foret_aleatoire(X, y; n_arbres=100, profondeur_max=10, mtry=3, seed=101)
 foret
 ```
 
-
-## Les algorithmes
-
+### Les algorithmes
 
 **Arbre CART.** À chaque nœud, on cherche la variable et le seuil qui réduisent le plus l'impureté des deux sous-groupes :
+
 - en classification : indice de Gini calculé à partir des effectifs par classe ;
 - en régression : somme des carrés des écarts à la moyenne.
 
-
 Les valeurs sont triées et les cumuls sont calculés avec `cumsum` pour tester les coupures efficacement. La croissance s'arrête selon `profondeur_max`, `min_noeud`, `min_feuille` et le seuil lié à `cp`.
 
+**Forêt aléatoire.** Chaque arbre est entraîné sur un tirage *bootstrap* en ne testant que `mtry` variables à chaque nœud. Les prédictions sont agrégées sur tous les arbres, et les observations non tirées (*out-of-bag*) servent à estimer `erreur_oob`.
 
-**Forêt aléatoire.** Chaque arbre est entraîné sur un tirage *bootstrap*  en ne testant que `mtry` variables à chaque nœud. Les prédictions sont agrégées sur tous les arbres, et les observations non tirées (*out-of-bag*) servent à estimer `erreur_oob`.
-
-
-# Validation croisée avec `ProjetJulia`
-
+## 3. Validation croisée avec `ProjetJulia`
 
 On évalue l'arbre seul et la forêt aléatoire sur les **5 plis** définis dans `folds.csv` (voir `validation_croisee.jl`).
-
 
 ```{julia}
 include(normpath(joinpath(@__DIR__, "..", "exemple", "validation_croisee.jl")))
 ```
 
+**Résultats :**
 
-*Résultats :* 
-Comparaison de l'accuracy moyenne  de l'arbre seul  et de la forêt aléatoire  sur les 5 plis.
+Comparaison de l'accuracy moyenne de l'arbre seul et de la forêt aléatoire sur les 5 plis :
 
-Arbre seul    - Accuracy moyenne : 66.41% (± 4.35%) 
-Forêt aléatoire - Accuracy moyenne : 76.67% (± 6.03%) 
+- Arbre seul — Accuracy moyenne : **66,41 %** (± 4,35 %)
+- Forêt aléatoire — Accuracy moyenne : **76,67 %** (± 6,03 %)
 
-On observe que réaliser la forêt aléatoire augmente le taux d'accuracy de 10. Ce qui nous confirme qu'il est plus intéressant de baser nos prédictions sur les résultats de plusieurs arbres plutôt qu'un seul. 
+On observe que la forêt aléatoire augmente le taux d'accuracy d'environ 10 points. Cela confirme qu'il est plus intéressant de baser nos prédictions sur l'agrégation de plusieurs arbres plutôt que sur un seul.
 
-# Validation croisée avec `DecisionTree`
+## 4. Validation croisée avec `DecisionTree`
 
-
-On exécute le même découpage en 5 plis avec le package de référence `DecisionTree.jl` 
+On exécute le même découpage en 5 plis avec le package de référence `DecisionTree.jl`.
 
 ```{julia}
 include(normpath(joinpath(@__DIR__, "..", "exemple", "vc_DecisionTree.jl")))
 ```
 
-Pli 1 | Arbre : 62.5% | Forêt : 75.0%
-Pli 2 | Arbre : 60.87% | Forêt : 73.91%
-Pli 3 | Arbre : 69.57% | Forêt : 69.57%
-Pli 4 | Arbre : 65.22% | Forêt : 69.57%
-Pli 5 | Arbre : 60.87% | Forêt : 73.91%
+**Résultats :**
 
---- Résumé validation croisée (5 plis) ---
-Arbre seul      : 63.8% (± 3.68%)
-Forêt aléatoire : 72.39% (± 2.62%)
+Comparaison de l'accuracy moyenne de l'arbre seul et de la forêt aléatoire sur les 5 plis :
 
-Matrice de confusion - Arbre :
-Classes:  ["cancer", "sain"]
-Matrix:   2×2 Matrix{Int64}:
- 43  21
- 21  31
-
-Accuracy: 0.6379310344827587
-Kappa:    0.2680288461538463
-
-Matrice de confusion - Forêt aléatoire :
-Classes:  ["cancer", "sain"]
-Matrix:   2×2 Matrix{Int64}:
- 53  11
-
-
-*Résultats :* 
-Comparaison de l'accuracy moyenne  de l'arbre seul  et de la forêt aléatoire  sur les 5 plis.
-
-Arbre seul    - Accuracy moyenne : 63,80 % (± 3,68 %)
-Forêt aléatoire - Accuracy moyenne : 72,39 % (± 2,62 %) 
+- Arbre seul — Accuracy moyenne : **63,80 %** (± 3,68 %)
+- Forêt aléatoire — Accuracy moyenne : **72,39 %** (± 2,62 %)
 
 Il y a un gain moyen d'environ +8,6 points en passant de l'arbre seul à la forêt aléatoire.
 
+Par rapport aux résultats obtenus précédemment avec `ProjetJulia` sur les mêmes 5 plis (66,41 % ± 4,35 % pour l'arbre et 76,67 % ± 6,03 % pour la forêt), les deux implémentations suivent exactement la même tendance : la forêt aléatoire surpasse nettement l'arbre seul, tout en conservant des écarts d'un pli à l'autre liés aux différences d'hyperparamètres, de critères de coupure ou de tirage aléatoire.
 
-Par rapport aux résultats obtenus précédemment avec ProjetJulia sur les mêmes 5 plis (66,41 % (± 4,35 %) pour l'arbre et 76,67 % (± 6,03 %) pour la forêt), les deux implémentations suivent exactement la même tendance : la forêt aléatoire surpasse nettement l'arbre seul, tout en conservant des écarts d'un pli à l'autre liés aux différences d'hyperparamètres, de critères de coupure ou de tirage aléatoire.
+## 5. Comparaison `ProjetJulia` vs `DecisionTree`
 
-
-
-
-# Comparaison `ProjetJulia` vs `DecisionTree`
 On compare directement les deux implémentations pli par pli sur les mêmes données (`comparaison.jl`).
-
 
 ```{julia}
 include(normpath(joinpath(@__DIR__, "..", "exemple", "comparaison.jl")))
 ```
 
-Pli 1 | Notre arbre : 62.5% (Arbre de référence :62.5%) | Notre forêt : 70.83% (Forêt de référence : 75.0%)
-Pli 2 | Notre arbre : 60.87% (Arbre de référence :60.87%) | Notre forêt : 82.61% (Forêt de référence : 73.91%)
-Pli 3 | Notre arbre : 69.57% (Arbre de référence :69.57%) | Notre forêt : 65.22% (Forêt de référence : 69.57%)
-Pli 4 | Notre arbre : 69.57% (Arbre de référence :65.22%) | Notre forêt : 69.57% (Forêt de référence : 69.57%)
-Pli 5 | Notre arbre : 69.57% (Arbre de référence :60.87%) | Notre forêt : 73.91% (Forêt de référence : 73.91%)
-
-=== Comparaison validation croisée (5 plis) ===
-4×2 DataFrame
- Row │ Modele                Accuracy_CV    
-     │ String                String         
-─────┼──────────────────────────────────────
-   1 │ Arbre (ProjetJulia)   66.41% ± 4.35%
-   2 │ Arbre (DecisionTree)  63.8% ± 3.68%
-   3 │ Forêt (ProjetJulia)   72.43% ± 6.49%
-   4 │ Forêt (DecisionTree)  72.39% ± 2.62%
-
-Matrice de confusion - Forêt (ProjetJulia) :
-Classes:  ["cancer", "sain"]
-Matrix:   2×2 Matrix{Int64}:
- 51  13
- 19  33
-
-Accuracy: 0.7241379310344828
-Kappa:    0.4362089914945322
-
-Matrice de confusion - Forêt (DecisionTree) :
-Classes:  ["cancer", "sain"]
-Matrix:   2×2 Matrix{Int64}:
- 53  11
- 21  31
-
-Accuracy: 0.7241379310344828
-Kappa:    0.43206854345165235
-
-
-## Comparaison des performances des modèles
-
 ### 1. Comparaison des arbres de décision
 
-La validation croisée à 5 plis montre que notre arbre de décision obtient une accuracy moyenne de **66,41 %**, contre **63,80 %** pour le modèle de référence DecisionTree.jl.
+La validation croisée à 5 plis montre que notre arbre de décision obtient une accuracy moyenne de **66,41 %**, contre **63,80 %** pour le modèle de référence `DecisionTree.jl`.
 
 Notre implémentation présente donc une amélioration de 2,61 points de pourcentage. Les résultats sont identiques sur les trois premiers plis, tandis que notre modèle obtient de meilleurs résultats sur les deux derniers.
 
@@ -227,6 +138,7 @@ Les performances des deux implémentations sont donc quasiment identiques, avec 
 Les deux forêts aléatoires obtiennent une accuracy identique de **72,41 %**.
 
 Pour notre forêt aléatoire, la matrice de confusion indique :
+
 - 51 individus atteints d'un cancer correctement identifiés ;
 - 33 individus sains correctement identifiés ;
 - 13 faux négatifs (individus atteints classés comme sains) ;
@@ -236,54 +148,22 @@ Pour la forêt de référence, on obtient 53 vrais positifs, 31 vrais négatifs,
 
 Le coefficient Kappa est respectivement de **0,436** pour notre forêt et de **0,432** pour le modèle de référence. Ces valeurs proches indiquent un niveau d'accord similaire entre les prédictions et les classes réelles, au-delà de l'accord attendu par hasard.
 
-
-Ce qui explique cela est que : 
-## Apports de notre implémentation par rapport à DecisionTree.jl
+### 4. Apports de notre implémentation par rapport à `DecisionTree.jl`
 
 Notre objectif n'était pas uniquement de reproduire le fonctionnement d'un arbre de décision, mais également de développer une implémentation dont nous maîtrisons les différentes étapes.
 
 Plusieurs choix distinguent notre modèle :
 
 - **Paramétrage par défaut :** nous avons choisi des paramètres qui limitent davantage la croissance de l'arbre, notamment une profondeur maximale de 30 et un nombre minimal d'observations pour effectuer une division.
-
 - **Structure interne personnalisée :** nous avons développé nos propres structures pour représenter les nœuds, les paramètres et l'arbre dans son ensemble.
-
 - **Fonctions d'analyse :** nous proposons des fonctions permettant notamment de récupérer le nombre de feuilles, la profondeur de l'arbre et l'importance des variables.
 
-Plusieurs fonctionnalités, comme la classification, la régression, la prédiction de probabilités et le calcul de l'importance des variables, existent également dans DecisionTree.jl. Notre principal apport réside donc dans le développement d'une implémentation autonome, personnalisable et dont nous maîtrisons le fonctionnement interne, plutôt que dans l'ajout de fonctionnalités entièrement par défaut.
+Plusieurs fonctionnalités, comme la classification, la régression, la prédiction de probabilités et le calcul de l'importance des variables, existent également dans `DecisionTree.jl`. Notre principal apport réside donc dans le développement d'une implémentation autonome, personnalisable et dont nous maîtrisons le fonctionnement interne.
 
-### 4. Conclusion
+### 5. Conclusion
 
 Les résultats montrent que nos implémentations obtiennent des performances comparables à celles des packages de référence.
 
-Notre arbre de décision présente une accuracy moyenne légèrement supérieure à celle de DecisionTree.jl. Notre forêt aléatoire atteint quant à elle des performances quasiment identiques à celles du modèle de référence.
+Notre arbre de décision présente une accuracy moyenne légèrement supérieure à celle de `DecisionTree.jl`. Notre forêt aléatoire atteint quant à elle des performances quasiment identiques à celles du modèle de référence.
 
 Cette comparaison permet ainsi de valider le fonctionnement global de nos algorithmes, même si les différences de prédictions observées montrent que les deux implémentations ne produisent pas exactement les mêmes résultats.
-
-
-
-
-
-
-
-
-
-
-
-
-## Ce qu'on observe et pourquoi il peut y avoir des écarts
-
-
-- **Résultats globaux :** comparer les moyennes et écarts-types d'accuracy entre `Arbre (ProjetJulia)`, `Arbre (DecisionTree)`, `Forêt (ProjetJulia)` et `Forêt (DecisionTree)`, ainsi que les matrices de confusion des deux forêts.
-- **Différences de réglages / tirages :** même avec `profondeur_max=3` et `mtry=3`, des écarts peuvent venir des valeurs par défaut (par exemple `min_noeud` et `cp` dans `ProjetJulia`) et de la façon dont l'échantillonnage des arbres est fait (`bootstrap` avec remise dans `ProjetJulia` contre `partial_sampling = 0.7` dans `build_forest` de `DecisionTree`).
-
-
-## Conclusion
-
-
-Résumer en quelques lignes ce que ce travail a permis de vérifier : votre implémentation fonctionne de bout en bout, produit des résultats cohérents avec `DecisionTree` sur ce jeu de données, et met en évidence l'intérêt de comparer son propre code à un package existant.
-
-
-
-
-
