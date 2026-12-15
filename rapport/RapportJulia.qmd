@@ -160,6 +160,8 @@ Plusieurs choix distinguent notre modèle :
 
 Plusieurs fonctionnalités, comme la classification, la régression, la prédiction de probabilités et le calcul de l'importance des variables, existent également dans `DecisionTree.jl`. Notre principal apport réside donc dans le développement d'une implémentation autonome, personnalisable et dont nous maîtrisons le fonctionnement interne.
 
+
+
 ### 5. Conclusion
 
 Les résultats montrent que nos implémentations obtiennent des performances comparables à celles des packages de référence.
@@ -170,11 +172,4 @@ Cette comparaison permet ainsi de valider le fonctionnement global de nos algori
 
 
 
-## Observations
 
-
-- **Résultats globaux :** comparer les moyennes et écarts-types d'accuracy entre `Arbre (ProjetJulia)`, `Arbre (DecisionTree)`, `Forêt (ProjetJulia)` et `Forêt (DecisionTree)`, ainsi que les matrices de confusion des deux forêts.
-- **Différences de réglages / tirages :** même avec `profondeur_max=3` et `mtry=3`, des écarts peuvent venir des valeurs par défaut (par exemple `min_noeud` et `cp` dans `ProjetJulia`) et de la façon dont l'échantillonnage des arbres est fait (`bootstrap` avec remise dans `ProjetJulia` contre `partial_sampling = 0.7` dans `build_forest` de `DecisionTree`).
-Notre arbre de décision présente une accuracy moyenne légèrement supérieure à celle de `DecisionTree.jl`. Notre forêt aléatoire atteint quant à elle des performances quasiment identiques à celles du modèle de référence.
-
-Cette comparaison permet ainsi de valider le fonctionnement global de nos algorithmes, même si les différences de prédictions observées montrent que les deux implémentations ne produisent pas exactement les mêmes résultats.
